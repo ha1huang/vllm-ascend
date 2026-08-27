@@ -93,6 +93,13 @@ class PunicaWrapperNPU(PunicaWrapperBase):
         w_t_all: torch.Tensor,
         scale: float,
     ):
+        # No LoRA request, so return directly. Mirrors _shrink_prefill so that
+        # pure-decode batches routed to BGMV (is_prefill=False) still
+        # short-circuit when the whole batch has no active adapter -- otherwise
+        # the all-(-1) token indices would gather the last weight slot, which
+        # may belong to an active adapter and corrupt the output.
+        if self.no_lora:
+            return
         self.bgmv_shrink(x, w_t_all, y, self._get_token_lora_indices(x), scale)
 
     def _expand_prefill(
@@ -120,6 +127,9 @@ class PunicaWrapperNPU(PunicaWrapperBase):
         w_t_all: torch.Tensor,
         add_inputs: bool,
     ):
+        # No LoRA request, so return directly (see _shrink_decode).
+        if self.no_lora:
+            return
         self.bgmv_expand(x, w_t_all, y, self._get_token_lora_indices(x), add_inputs)
 
     def _expand_slice_prefill(
@@ -153,6 +163,9 @@ class PunicaWrapperNPU(PunicaWrapperBase):
         y_slice_size: int,
         add_inputs: bool,
     ):
+        # No LoRA request, so return directly (see _shrink_decode).
+        if self.no_lora:
+            return
         self.bgmv_expand_slice(
             x,
             w_t_all,
